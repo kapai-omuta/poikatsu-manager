@@ -82,9 +82,15 @@ def main():
         "- 自動ログイン、連続クリック、自動回答、CAPTCHA回避、規約で禁止されたスクレイピングは行わないでください。",
         "",
     ]
-    report = "\n".join(lines)
-    (BASE / "report.md").write_text(report, encoding="utf-8")
-    print(report)
+     report = "\n".join(lines)
 
-if __name__ == "__main__":
-    main()
+# reportsフォルダを作成
+REPORT_DIR = BASE / "reports"
+REPORT_DIR.mkdir(exist_ok=True)
+
+# レポートを保存
+report_path = REPORT_DIR / "report.md"
+report_path.write_text(report, encoding="utf-8")
+
+print(f"レポートを保存しました: {report_path}")
+print(report)
