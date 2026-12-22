@@ -149,7 +149,16 @@ def load_data(table, columns):
     except Exception as e:
         st.error(f"{table}の読み込みに失敗しました：{e}")
         st.stop()
+# -------------------------
+# データ読み込み
+# -------------------------
 
+tasks = load_data("tasks", TASK_COLUMNS)
+
+transactions = load_data(
+    "transactions",
+    TRANSACTION_COLUMNS
+)
 
 def save_error(e):
     st.error(f"保存に失敗しました：{e}")
