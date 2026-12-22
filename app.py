@@ -44,10 +44,24 @@ if not login():
 # Supabase接続
 # -------------------------
 
+
 @st.cache_resource
 def get_supabase():
-    url = st.secrets["SUPABASE_URL"]
-    key = st.secrets["SUPABASE_KEY"]
+    url = st.secrets["SUPABASE_URL"].strip().rstrip("/")
+    key = st.secrets["SUPABASE_KEY"].strip()
+
+    # 接続先URLの検査
+    if not url.startswith("https://"):
+        raise ValueError("SUPABASE_URLはhttps://から始めてください")
+
+    if "/rest/v1" in url or "/auth/v1" in url:
+        raise ValueError(
+            "SUPABASE_URLにAPIパスが含まれています。"
+            "Project URLだけを指定してください。"
+        )
+
+    st.write("Supabase接続先の形式:", url.split(".supabase.co")[0] + ".supabase.co")
+
     return create_client(url, key)
 
 
