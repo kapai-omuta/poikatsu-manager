@@ -44,25 +44,22 @@ if not login():
 # Supabase接続
 # -------------------------
 
-
-@st.cache_resource
 def get_supabase():
-    url = st.secrets["SUPABASE_URL"].strip().rstrip("/")
-    key = st.secrets["SUPABASE_KEY"].strip()
+    if "supabase_client" not in st.session_state:
+        url = st.secrets["SUPABASE_URL"].strip().rstrip("/")
+        key = st.secrets["SUPABASE_KEY"].strip()
 
-    # 接続先URLの検査
-    if not url.startswith("https://"):
-        raise ValueError("SUPABASE_URLはhttps://から始めてください")
+        if not url.startswith("https://"):
+            raise ValueError("SUPABASE_URLが不正です")
 
-    if "/rest/v1" in url or "/auth/v1" in url:
-        raise ValueError(
-            "SUPABASE_URLにAPIパスが含まれています。"
-            "Project URLだけを指定してください。"
+        if "/rest/v1" in url or "/auth/v1" in url:
+            raise ValueError("Supabase URLを確認してください")
+
+        st.session_state["supabase_client"] = create_client(
+            url, key
         )
 
-    st.write("Supabase接続先の形式:", url.split(".supabase.co")[0] + ".supabase.co")
-
-    return create_client(url, key)
+    return st.session_state["supabase_client"]
 
 
 try:
@@ -87,22 +84,38 @@ TRANSACTION_COLUMNS = [
 ]
 
 
-def load_data(table, columns):
-    try:
-        response = (
-            supabase.table(table)
-            .select("*")
-            .order("created_at", desc=True)
-            .execute()
-        )
-        return pd.DataFrame(
-            response.data,
-            columns=columns
-        )
-    except Exception as e:
-        st.error(f"{table}の読み込みに失敗しました：{e}")
-        st.stop()
+# -------------------------
+# Supabase Authログイン
+# -------------------------
 
+def login(supabase):
+    if st.session_state.get("authenticated", False):
+        return True
+
+    st.title("💰 POIKATSU MANAGER")
+    st.subheader("ログイン")
+
+    email = st.text_input("メールアドレス")
+    password = st.text_input("パスワード", type="password")
+
+    if st.button("ログイン", use_container_width=True):
+        try:
+            supabase.auth.sign_in_with_password({
+                "email": email.strip(),
+                "password": password
+            })
+
+            st.session_state["authenticated"] = True
+            st.rerun()
+
+        except Exception as e:
+            st.error(f"ログインに失敗しました：{e}")
+
+    return False
+
+
+if not login(supabase):
+    st.stop()
 
 tasks = load_data("tasks", TASK_COLUMNS)
 transactions = load_data("transactions", TRANSACTION_COLUMNS)
@@ -120,6 +133,7 @@ st.title("💰 POIKATSU MANAGER")
 st.caption("YOUR PERSONAL POINT DASHBOARD")
 
 if st.sidebar.button("ログアウト"):
+    supabase.auth.sign_out()
     st.session_state["authenticated"] = False
     st.rerun()
 
