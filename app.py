@@ -89,7 +89,7 @@ TRANSACTION_COLUMNS = [
 # -------------------------
 
 def login(supabase):
-    if st.session_state.get("authenticated", False):
+    if st.session_state.get("access_token"):
         return True
 
     st.title("💰 POIKATSU MANAGER")
@@ -100,10 +100,18 @@ def login(supabase):
 
     if st.button("ログイン", use_container_width=True):
         try:
-            supabase.auth.sign_in_with_password({
+            response = supabase.auth.sign_in_with_password({
                 "email": email.strip(),
                 "password": password
             })
+
+            if not response.session:
+                st.error("認証セッションを取得できませんでした。")
+                return False
+
+            st.session_state["access_token"] = (
+                response.session.access_token
+            )
 
             st.session_state["authenticated"] = True
             st.rerun()
@@ -113,9 +121,13 @@ def login(supabase):
 
     return False
 
-
 if not login(supabase):
     st.stop()
+
+# 認証トークンをPostgRESTに反映
+access_token = st.session_state["access_token"]
+
+supabase.postgrest.auth(access_token)
 
 # -------------------------
 # データ取得
@@ -173,9 +185,11 @@ st.caption("YOUR PERSONAL POINT DASHBOARD")
 
 if st.sidebar.button("ログアウト"):
     supabase.auth.sign_out()
-    st.session_state["authenticated"] = False
-    st.rerun()
 
+    st.session_state.pop("access_token", None)
+    st.session_state["authenticated"] = False
+
+    st.rerun()
 # -------------------------
 # ポイント集計
 # -------------------------
