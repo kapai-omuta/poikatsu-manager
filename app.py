@@ -117,8 +117,38 @@ def login(supabase):
 if not login(supabase):
     st.stop()
 
-tasks = load_data("tasks", TASK_COLUMNS)
-transactions = load_data("transactions", TRANSACTION_COLUMNS)
+# -------------------------
+# データ取得
+# -------------------------
+
+TASK_COLUMNS = [
+    "id", "title", "site", "points", "minutes",
+    "minimum_age", "status", "url", "notes"
+]
+
+TRANSACTION_COLUMNS = [
+    "id", "date", "site", "points",
+    "status", "minutes", "memo"
+]
+
+
+def load_data(table, columns):
+    try:
+        response = (
+            supabase.table(table)
+            .select("*")
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return pd.DataFrame(
+            response.data,
+            columns=columns
+        )
+
+    except Exception as e:
+        st.error(f"{table}の読み込みに失敗しました：{e}")
+        st.stop()
 
 
 def save_error(e):
