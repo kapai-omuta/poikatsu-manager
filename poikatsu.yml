@@ -1,0 +1,29 @@
+name: ポイ活レポート定期作成
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 日本時間 08:17 / 13:17 / 20:17（UTCで指定）
+    - cron: "17 23,4,11 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@v4
+      - name: Pythonを準備
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: レポートを作成
+        run: python main.py
+      - name: レポートを保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: poikatsu-report
+          path: report.md
+          retention-days: 14
