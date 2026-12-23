@@ -67,6 +67,19 @@
 Python 3を入れたPCなら、フォルダ内で次を実行:
 `python main.py`
 
+## Streamlit版を使う場合
+`app.py` のログインには `APP_PASSWORD` を使います。Supabaseのメールアドレス・パスワードでログインする必要はありません。
+
+Streamlit Community Cloudのアプリ設定 **Settings → Secrets** に次の3項目を設定してください。
+
+```toml
+APP_PASSWORD = "自分で決めたログイン用パスワード"
+SUPABASE_URL = "SupabaseプロジェクトのURL"
+SUPABASE_KEY = "SupabaseのAPIキー"
+```
+
+パスワードやAPIキーはリポジトリに保存しないでください。
+
 ## AIに案件を確認してもらうときのテンプレート
 以下をChatGPTに貼り、案件条件の読み違いがないか確認します。氏名・住所・電話番号・会員番号・回答内容などは貼らないでください。
 

@@ -4,6 +4,7 @@ import pandas as pd
 from pathlib import Path
 from datetime import datetime
 import hmac
+from streamlit.errors import StreamlitSecretNotFoundError
 from supabase import create_client
 
 st.set_page_config(
@@ -16,9 +17,22 @@ st.set_page_config(
 # ログイン
 # -------------------------
 
+def required_secret(name):
+    try:
+        return st.secrets[name]
+    except (KeyError, StreamlitSecretNotFoundError):
+        st.error(
+            f"必須設定 `{name}` が見つかりません。"
+            " Streamlit CloudのSecretsに設定してください。"
+        )
+        st.stop()
+
+
 def login():
     if st.session_state.get("authenticated", False):
         return True
+
+    expected = required_secret("APP_PASSWORD")
 
     st.title("💰 POIKATSU MANAGER")
     st.subheader("ログイン")
@@ -26,8 +40,6 @@ def login():
     password = st.text_input("パスワード", type="password")
 
     if st.button("ログイン", use_container_width=True):
-        expected = st.secrets["APP_PASSWORD"]
-
         if hmac.compare_digest(password, expected):
             st.session_state["authenticated"] = True
             st.rerun()
@@ -46,8 +58,8 @@ if not login():
 
 def get_supabase():
     if "supabase_client" not in st.session_state:
-        url = st.secrets["SUPABASE_URL"].strip().rstrip("/")
-        key = st.secrets["SUPABASE_KEY"].strip()
+        url = required_secret("SUPABASE_URL").strip().rstrip("/")
+        key = required_secret("SUPABASE_KEY").strip()
 
         if not url.startswith("https://"):
             raise ValueError("SUPABASE_URLが不正です")
@@ -83,51 +95,6 @@ TRANSACTION_COLUMNS = [
     "status", "minutes", "memo"
 ]
 
-
-# -------------------------
-# Supabase Authログイン
-# -------------------------
-
-def login(supabase):
-    if st.session_state.get("access_token"):
-        return True
-
-    st.title("💰 POIKATSU MANAGER")
-    st.subheader("ログイン")
-
-    email = st.text_input("メールアドレス")
-    password = st.text_input("パスワード", type="password")
-
-    if st.button("ログイン", use_container_width=True):
-        try:
-            response = supabase.auth.sign_in_with_password({
-                "email": email.strip(),
-                "password": password
-            })
-
-            if not response.session:
-                st.error("認証セッションを取得できませんでした。")
-                return False
-
-            st.session_state["access_token"] = (
-                response.session.access_token
-            )
-
-            st.session_state["authenticated"] = True
-            st.rerun()
-
-        except Exception as e:
-            st.error(f"ログインに失敗しました：{e}")
-
-    return False
-
-if not login(supabase):
-    st.stop()
-
-# 認証トークンをPostgRESTに反映
-access_token = st.session_state["access_token"]
-
-supabase.postgrest.auth(access_token)
 
 # -------------------------
 # データ取得
@@ -184,9 +151,6 @@ st.title("💰 POIKATSU MANAGER")
 st.caption("YOUR PERSONAL POINT DASHBOARD")
 
 if st.sidebar.button("ログアウト"):
-    supabase.auth.sign_out()
-
-    st.session_state.pop("access_token", None)
     st.session_state["authenticated"] = False
 
     st.rerun()
