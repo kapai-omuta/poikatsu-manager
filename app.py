@@ -3,7 +3,6 @@ import streamlit as st
 import pandas as pd
 from pathlib import Path
 from datetime import datetime
-import hmac
 from streamlit.errors import StreamlitSecretNotFoundError
 from supabase import create_client
 
@@ -14,7 +13,7 @@ st.set_page_config(
 )
 
 # -------------------------
-# ログイン
+# Secrets
 # -------------------------
 
 def required_secret(name):
@@ -27,30 +26,6 @@ def required_secret(name):
         )
         st.stop()
 
-
-def login():
-    if st.session_state.get("authenticated", False):
-        return True
-
-    expected = required_secret("APP_PASSWORD")
-
-    st.title("💰 POIKATSU MANAGER")
-    st.subheader("ログイン")
-
-    password = st.text_input("パスワード", type="password")
-
-    if st.button("ログイン", use_container_width=True):
-        if hmac.compare_digest(password, expected):
-            st.session_state["authenticated"] = True
-            st.rerun()
-        else:
-            st.error("パスワードが違います。")
-
-    return False
-
-
-if not login():
-    st.stop()
 
 # -------------------------
 # Supabase接続
@@ -68,7 +43,8 @@ def get_supabase():
             raise ValueError("Supabase URLを確認してください")
 
         st.session_state["supabase_client"] = create_client(
-            url, key
+            url,
+            key,
         )
 
     return st.session_state["supabase_client"]
@@ -78,6 +54,93 @@ try:
     supabase = get_supabase()
 except Exception as e:
     st.error(f"Supabase接続エラー：{e}")
+    st.stop()
+
+
+def login(supabase):
+    try:
+        session = supabase.auth.get_session()
+    except Exception as e:
+        st.error(f"認証状態を確認できませんでした：{e}")
+        return False
+
+    if session is not None:
+        return True
+
+    st.title("💰 POIKATSU MANAGER")
+    st.subheader("メールコードでログイン")
+
+    pending_email = st.session_state.get("pending_auth_email")
+    if not pending_email:
+        with st.form("request_email_code"):
+            email = st.text_input("メールアドレス")
+            send_code = st.form_submit_button(
+                "認証コードを送信",
+                use_container_width=True,
+            )
+
+        if send_code:
+            email = email.strip()
+            if not email:
+                st.error("メールアドレスを入力してください。")
+            else:
+                try:
+                    supabase.auth.sign_in_with_otp({
+                        "email": email,
+                        "options": {"should_create_user": False},
+                    })
+                    st.session_state["pending_auth_email"] = email
+                    pending_email = email
+                    st.success("認証コードを送信しました。メールを確認してください。")
+                except Exception as e:
+                    st.error(f"認証コードの送信に失敗しました：{e}")
+
+    if pending_email:
+        st.caption(f"送信先: {pending_email}")
+
+        with st.form("verify_email_code"):
+            token = st.text_input("メールに届いた6桁の認証コード", max_chars=6)
+            verify_code = st.form_submit_button(
+                "ログイン",
+                use_container_width=True,
+            )
+
+        if verify_code:
+            if not token.strip():
+                st.error("認証コードを入力してください。")
+            else:
+                try:
+                    response = supabase.auth.verify_otp({
+                        "email": pending_email,
+                        "token": token.strip(),
+                        "type": "email",
+                    })
+                    if response.session is None:
+                        st.error("認証セッションを取得できませんでした。コードを再送してください。")
+                    else:
+                        st.session_state.pop("pending_auth_email", None)
+                        st.rerun()
+                except Exception as e:
+                    st.error(f"認証コードを確認できませんでした：{e}")
+
+        if st.button("認証コードを再送信"):
+            try:
+                supabase.auth.sign_in_with_otp({
+                    "email": pending_email,
+                    "options": {"should_create_user": False},
+                })
+                st.success("認証コードを再送信しました。")
+            except Exception as e:
+                st.error(f"認証コードの再送信に失敗しました：{e}")
+
+        if st.button("別のメールアドレスを使う"):
+            st.session_state.pop("pending_auth_email", None)
+            st.rerun()
+
+    return False
+
+
+if not login(supabase):
     st.stop()
 
 
@@ -151,9 +214,13 @@ st.title("💰 POIKATSU MANAGER")
 st.caption("YOUR PERSONAL POINT DASHBOARD")
 
 if st.sidebar.button("ログアウト"):
-    st.session_state["authenticated"] = False
+    try:
+        supabase.auth.sign_out()
+        st.session_state.pop("pending_auth_email", None)
+        st.rerun()
+    except Exception as e:
+        st.error(f"ログアウトに失敗しました：{e}")
 
-    st.rerun()
 # -------------------------
 # ポイント集計
 # -------------------------

@@ -68,17 +68,18 @@ Python 3を入れたPCなら、フォルダ内で次を実行:
 `python main.py`
 
 ## Streamlit版を使う場合
-`app.py` のログインには `APP_PASSWORD` を使います。Supabaseのメールアドレス・パスワードでログインする必要はありません。
+`app.py` はSupabase Authのメール認証コードでログインします。共通パスワードは使いません。
 
-Streamlit Community Cloudのアプリ設定 **Settings → Secrets** に次の3項目を設定してください。
+Streamlit Community Cloudのアプリ設定 **Settings → Secrets** に次の2項目を設定してください。
 
 ```toml
-APP_PASSWORD = "自分で決めたログイン用パスワード"
 SUPABASE_URL = "SupabaseプロジェクトのURL"
-SUPABASE_KEY = "SupabaseのAPIキー"
+SUPABASE_KEY = "Supabaseのanonまたはpublishable APIキー"
 ```
 
-パスワードやAPIキーはリポジトリに保存しないでください。
+ログインするメールアドレスはSupabase Authにユーザーとして登録しておく必要があります。Supabaseの **Authentication → Email Templates → Magic Link** で、メール本文に `{{ .Token }}` を使って6桁コードを表示してください（`{{ .ConfirmationURL }}` のリンク形式ではなくコード形式にします）。プロジェクトでテンプレートを編集できない場合は、SupabaseのカスタムSMTP設定が必要です。
+
+Supabase Authの一般ユーザー登録を無効にし、許可するユーザーを限定してください。テーブルへのアクセスはSupabaseの `authenticated` ロールと、そのユーザーだけを許可するRLSポリシーで制限します。`anon` や `service_role` に公開権限を付与しないでください。`SUPABASE_KEY` にservice-roleキーを使わず、APIキーはリポジトリに保存しないでください。
 
 ## AIに案件を確認してもらうときのテンプレート
 以下をChatGPTに貼り、案件条件の読み違いがないか確認します。氏名・住所・電話番号・会員番号・回答内容などは貼らないでください。
